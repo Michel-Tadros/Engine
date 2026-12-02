@@ -4,8 +4,6 @@
 #include <dxgi1_6.h>
 #include <array>
 
-// Owns the core Direct3D 12 / DXGI objects.
-// Add this module before modules that create D3D12 resources.
 class D3D12Module: public Module
 {
 public:

@@ -1,20 +1,16 @@
 #include "Globals.h"
 
-#include "Exercise2.h"
+#include "Assignment.h"
 #include "D3D12Module.h"
 #include "ModuleResources.h"
 #include "ReadData.h"
 
 #include <exception>
 
-Exercise2::Exercise2(
-    D3D12Module* d3d12,
-    ModuleResources* resources)
-    : d3d12(d3d12), resources(resources)
-{
-}
+Assignment::Assignment(D3D12Module* d3d12, ModuleResources* resources) : d3d12(d3d12), resources(resources)
+{}
 
-bool Exercise2::init()
+bool Assignment::init()
 {
     if (!d3d12 || !resources)
         return false;
@@ -36,81 +32,45 @@ bool Exercise2::init()
     return true;
 }
 
-bool Exercise2::createVertexBuffer()
+bool Assignment::createVertexBuffer()
 {
     const UINT64 bufferSize = sizeof(vertices);
 
-    if (!resources->CreateDefaultBuffer(
-        vertices,
-        bufferSize,
-        vertexBuffer))
+    if (!resources->CreateDefaultBuffer(vertices,bufferSize,vertexBuffer))
     {
         return false;
     }
-
-    vertexBufferView.BufferLocation =
-        vertexBuffer->GetGPUVirtualAddress();
-
-    vertexBufferView.SizeInBytes =
-        static_cast<UINT>(bufferSize);
-
-    vertexBufferView.StrideInBytes =
-        sizeof(Vertex);
-
+    vertexBufferView.BufferLocation = vertexBuffer->GetGPUVirtualAddress();
+    vertexBufferView.SizeInBytes = static_cast<UINT>(bufferSize);
+    vertexBufferView.StrideInBytes = sizeof(Vertex);
     return true;
 }
 
-bool Exercise2::createRootSignature()
+bool Assignment::createRootSignature()
 {
     CD3DX12_ROOT_PARAMETER rootParameters[1];
-
-    rootParameters[0].InitAsConstants(
-        static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),
-        0
-    );
-
+    rootParameters[0].InitAsConstants(static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),0);
     CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc;
-
-    rootSignatureDesc.Init(
-        1,
-        rootParameters,
-        0,
-        nullptr,
-        D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT
-    );
+    rootSignatureDesc.Init(1,rootParameters,0,nullptr,D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
 
     ComPtr<ID3DBlob> signatureBlob;
     ComPtr<ID3DBlob> errorBlob;
 
-    HRESULT hr = D3D12SerializeRootSignature(
-        &rootSignatureDesc,
-        D3D_ROOT_SIGNATURE_VERSION_1,
-        &signatureBlob,
-        &errorBlob
-    );
-
-    if (FAILED(hr))
-        return false;
-
-    hr = d3d12->getDevice()->CreateRootSignature(
-        0,
-        signatureBlob->GetBufferPointer(),
-        signatureBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature)
-    );
-
+    HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc,D3D_ROOT_SIGNATURE_VERSION_1,&signatureBlob,&errorBlob);
+    if (FAILED(hr)) return false;
+    hr = d3d12->getDevice()->CreateRootSignature(0,signatureBlob->GetBufferPointer(),signatureBlob->GetBufferSize(),IID_PPV_ARGS(&rootSignature));
     return SUCCEEDED(hr);
 }
 
-bool Exercise2::createPipelineState()
+bool Assignment::createPipelineState()
 {
     std::vector<uint8_t> dataVS;
     std::vector<uint8_t> dataPS;
 
     try
     {
-        dataVS = DX::ReadData(L"Exercise2VS.cso");
-        dataPS = DX::ReadData(L"Exercise2PS.cso");
+        dataVS = DX::ReadData(L"AssignmentVS.cso");
+        dataPS = DX::ReadData(L"AssignmentPS.cso");
     }
     catch (const std::exception&)
     {
@@ -152,132 +112,60 @@ bool Exercise2::createPipelineState()
         static_cast<UINT>(_countof(inputLayout))
     };
 
-    psoDesc.PrimitiveTopologyType =
-        D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-
+    psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     psoDesc.NumRenderTargets = 1;
     psoDesc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-
     psoDesc.SampleDesc.Count = 1;
     psoDesc.SampleDesc.Quality = 0;
     psoDesc.SampleMask = 0xffffffff;
-
-    psoDesc.RasterizerState =
-        CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
-
-    psoDesc.BlendState =
-        CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-
-    psoDesc.DepthStencilState =
-        CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
+    psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+    psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
+    psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
     psoDesc.DepthStencilState.DepthEnable = FALSE;
     psoDesc.DepthStencilState.StencilEnable = FALSE;
-
-    HRESULT hr = d3d12->getDevice()->CreateGraphicsPipelineState(
-        &psoDesc,
-        IID_PPV_ARGS(&pipelineState)
-    );
+    HRESULT hr = d3d12->getDevice()->CreateGraphicsPipelineState(&psoDesc,IID_PPV_ARGS(&pipelineState));
     psoDesc.DSVFormat = DXGI_FORMAT_D32_FLOAT;
-    psoDesc.DepthStencilState =
-        CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
+    psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
     return SUCCEEDED(hr);
 }
 
-bool Exercise2::renderFrame()
+bool Assignment::renderFrame()
 {
     IDXGISwapChain3* swapChain = d3d12->getSwapChain();
-
-    if (!swapChain)
-        return false;
-
-    const UINT frameIndex =
-        swapChain->GetCurrentBackBufferIndex();
-
-    if (!d3d12->waitForFrame(frameIndex))
-        return false;
-
-    ID3D12CommandAllocator* allocator =
-        d3d12->commandAllocators[frameIndex].Get();
-
-    ID3D12GraphicsCommandList* commandList =
-        d3d12->commandList.Get();
-
+    if (!swapChain) return false;
+    const UINT frameIndex = swapChain->GetCurrentBackBufferIndex();
+    if (!d3d12->waitForFrame(frameIndex)) return false;
+    ID3D12CommandAllocator* allocator = d3d12->commandAllocators[frameIndex].Get();
+    ID3D12GraphicsCommandList* commandList = d3d12->commandList.Get();
     HRESULT hr = allocator->Reset();
-
-    if (FAILED(hr))
-        return false;
-
-    hr = commandList->Reset(
-        allocator,
-        pipelineState.Get()
-    );
-
-    if (FAILED(hr))
-        return false;
-
-    ID3D12Resource* backBuffer =
-        d3d12->getBackBuffer(frameIndex);
-
-    D3D12_CPU_DESCRIPTOR_HANDLE rtv =
-        d3d12->getRTV(frameIndex);
-
+    if (FAILED(hr)) return false;
+    hr = commandList->Reset(allocator,pipelineState.Get());
+    if (FAILED(hr)) return false;
+    ID3D12Resource* backBuffer = d3d12->getBackBuffer(frameIndex);
+    D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRTV(frameIndex);
     // PRESENT -> RENDER_TARGET
-    auto barrierToRT = CD3DX12_RESOURCE_BARRIER::Transition(
-        backBuffer,
-        D3D12_RESOURCE_STATE_PRESENT,
-        D3D12_RESOURCE_STATE_RENDER_TARGET
-    );
-
+    auto barrierToRT = CD3DX12_RESOURCE_BARRIER::Transition(backBuffer,D3D12_RESOURCE_STATE_PRESENT,D3D12_RESOURCE_STATE_RENDER_TARGET);
     commandList->ResourceBarrier(1, &barrierToRT);
-
     // Set and clear the render target.
     D3D12_CPU_DESCRIPTOR_HANDLE dsv = d3d12->getDSV();
-    commandList->OMSetRenderTargets(
-        1,
-        &rtv,
-        FALSE,
-        &dsv
-    );
-
+    commandList->OMSetRenderTargets(1,&rtv,FALSE,&dsv);
     const FLOAT clearColor[] =
     {
         0.2f, 0.2f, 0.2f, 1.0f
     };
 
-    commandList->ClearRenderTargetView(
-        rtv,
-        clearColor,
-        0,
-        nullptr
-    );
+    commandList->ClearRenderTargetView(rtv,clearColor,0,nullptr);
 
-    commandList->ClearDepthStencilView(
-        dsv,
-        D3D12_CLEAR_FLAG_DEPTH,
-        1.0f,
-        0,
-        0,
-        nullptr
-    );
+    commandList->ClearDepthStencilView(dsv,D3D12_CLEAR_FLAG_DEPTH,1.0f,0,0,nullptr);
 
     // Set the root signature.
-    commandList->SetGraphicsRootSignature(
-        rootSignature.Get()
-    );
+    commandList->SetGraphicsRootSignature(rootSignature.Get());
     DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
-
     hr = swapChain->GetDesc1(&swapChainDesc);
-
-    if (FAILED(hr))
-        return false;
-
-    const FLOAT width =
-        static_cast<FLOAT>(swapChainDesc.Width);
-
-    const FLOAT height =
-        static_cast<FLOAT>(swapChainDesc.Height);
-    if (height <= 0.0f)
-        return false;
+    if (FAILED(hr)) return false;
+    const FLOAT width = static_cast<FLOAT>(swapChainDesc.Width);
+    const FLOAT height = static_cast<FLOAT>(swapChainDesc.Height);
+    if (height <= 0.0f) return false;
 
     // Model matrix.
     Matrix model = Matrix::Identity;
@@ -293,34 +181,14 @@ bool Exercise2::renderFrame()
     const float aspect = width / height;
     const float fov = XM_PIDIV4;
 
-    Matrix proj = Matrix::CreatePerspectiveFieldOfView(
-        fov,
-        aspect,
-        0.1f,
-        1000.0f
-    );
-
+    Matrix proj = Matrix::CreatePerspectiveFieldOfView(fov,aspect,0.1f,1000.0f);
     // Compose and transpose the MVP matrix.
     Matrix mvp = (model * view * proj).Transpose();
-
     // Upload the 16 DWORDs to root parameter 0.
-    commandList->SetGraphicsRoot32BitConstants(
-        0,
-        static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),
-        &mvp,
-        0
-    );
-
+    commandList->SetGraphicsRoot32BitConstants(0,static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),&mvp,0);
     // Set the vertex buffer.
-    commandList->IASetVertexBuffers(
-        0,
-        1,
-        &vertexBufferView
-    );
-
+    commandList->IASetVertexBuffers(0,1,&vertexBufferView);
     // Get the swap-chain dimensions.
-    
-
     D3D12_VIEWPORT viewport =
     {
         0.0f,
@@ -338,32 +206,20 @@ bool Exercise2::renderFrame()
         static_cast<LONG>(width),
         static_cast<LONG>(height)
     };
-
     commandList->RSSetViewports(1, &viewport);
     commandList->RSSetScissorRects(1, &scissor);
-
     // Set triangle topology.
-    commandList->IASetPrimitiveTopology(
-        D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST
-    );
-
+    commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     // Draw the three vertices.
     commandList->DrawInstanced(3, 1, 0, 0);
     dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f,dd::colors::LightGray);
-
     dd::axisTriad(ddConvert(Matrix::Identity),0.1f,1.0f);
-
     debugDraw->record(commandList,static_cast<uint32_t>(width),static_cast<uint32_t>(height),view,proj);
-
     // RENDER_TARGET -> PRESENT
     auto barrierToPresent = CD3DX12_RESOURCE_BARRIER::Transition(backBuffer,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_PRESENT);
-
     commandList->ResourceBarrier(1, &barrierToPresent);
-
     hr = commandList->Close();
-
-    if (FAILED(hr))
-        return false;
+    if (FAILED(hr)) return false;
 
     ID3D12CommandList* commandLists[] =
     {
@@ -374,29 +230,24 @@ bool Exercise2::renderFrame()
         1,
         commandLists
     );
-
     // Present the completed frame.
     hr = swapChain->Present(1, 0);
-
-    if (FAILED(hr))
-        return false;
+    if (FAILED(hr)) return false;
 
     // Signal a unique fence value for this submission.
     const UINT64 fenceValue = d3d12->nextFenceValue++;
-
     hr = d3d12->getCommandQueue()->Signal(
         d3d12->fence.Get(),
         fenceValue
     );
 
-    if (FAILED(hr))
-        return false;
+    if (FAILED(hr)) return false;
 
     d3d12->fenceValues[frameIndex] = fenceValue;
     return true;
 }
 
-void Exercise2::render()
+void Assignment::render()
 {
     if (!renderFrame())
     {
@@ -404,16 +255,13 @@ void Exercise2::render()
     }
 }
 
-bool Exercise2::cleanUp()
+bool Assignment::cleanUp()
 {
-    if (d3d12 && !d3d12->Flush())
-        return false;
-
+    if (d3d12 && !d3d12->Flush()) return false;
     pipelineState.Reset();
     rootSignature.Reset();
     vertexBuffer.Reset();
     delete debugDraw;
     debugDraw = nullptr;
-
     return true;
 }

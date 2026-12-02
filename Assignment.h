@@ -6,10 +6,10 @@
 class D3D12Module;
 class ModuleResources;
 
-class Exercise2 : public Module
+class Assignment : public Module
 {
 public:
-    Exercise2(D3D12Module* d3d12, ModuleResources* resources);
+    Assignment(D3D12Module* d3d12, ModuleResources* resources);
 
     bool init() override;
     bool renderFrame();

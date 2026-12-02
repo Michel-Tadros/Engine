@@ -2,10 +2,9 @@
 #include "D3D12Module.h"
 #include <cstdio>
 
-D3D12Module::D3D12Module(HWND hWnd)
-    : hWnd(hWnd)
-{
-}
+D3D12Module::D3D12Module(HWND hWnd): hWnd(hWnd)
+{}
+
 bool D3D12Module::init()
 {
     HRESULT hr = S_OK;
@@ -506,7 +505,7 @@ bool D3D12Module::renderFrame(const FLOAT clearColor[4])
 
 void D3D12Module::render()
 {
-    //Rendering for exercise 2 is different.
+    //Rendering for exercise 2 and after is different.
     //const FLOAT clearColor[] =
     //{
     //     1.0f, 0.0f, 0.0f, 1.0f
