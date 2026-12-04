@@ -15,6 +15,7 @@ public:
     bool renderFrame();
     void render() override;
     bool cleanUp() override;
+    bool createTexture();
 
 private:
     struct Vertex
@@ -47,4 +48,6 @@ private:
 
     ComPtr<ID3D12RootSignature> rootSignature;
     ComPtr<ID3D12PipelineState> pipelineState;
+    ComPtr<ID3D12Resource> texture;
+    ComPtr<ID3D12DescriptorHeap> srvHeap;
 };

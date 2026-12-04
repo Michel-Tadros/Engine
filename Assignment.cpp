@@ -12,23 +12,13 @@ Assignment::Assignment(D3D12Module* d3d12, ModuleResources* resources) : d3d12(d
 
 bool Assignment::init()
 {
-    if (!d3d12 || !resources)
-        return false;
-
-    if (!createVertexBuffer())
-        return false;
-
-    if (!createRootSignature())
-        return false;
-
-    if (!createPipelineState())
-        return false;
+    if (!d3d12 || !resources) return false;
+    if (!createVertexBuffer()) return false;
+    if (!createTexture()) return false;
+    if (!createRootSignature()) return false;
+    if (!createPipelineState()) return false;
     
-    debugDraw = new DebugDrawPass(
-        d3d12->getDevice(),
-        d3d12->getCommandQueue()
-    );
-
+    debugDraw = new DebugDrawPass(d3d12->getDevice(),d3d12->getCommandQueue());
     return true;
 }
 
@@ -48,14 +38,23 @@ bool Assignment::createVertexBuffer()
 
 bool Assignment::createRootSignature()
 {
-    CD3DX12_ROOT_PARAMETER rootParameters[1];
-    rootParameters[0].InitAsConstants(static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),0);
-    CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc;
-    rootSignatureDesc.Init(1,rootParameters,0,nullptr,D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+    CD3DX12_ROOT_PARAMETER rootParameters[2] = {};
+    CD3DX12_DESCRIPTOR_RANGE srvRange;
+    srvRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV,1,0,0);
 
+    // Root parameter 0: MVP matrix.
+    rootParameters[0].InitAsConstants(static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),0,0,D3D12_SHADER_VISIBILITY_VERTEX);
+
+    // Root parameter 1: texture SRV at t0.
+    rootParameters[1].InitAsDescriptorTable(1,&srvRange,D3D12_SHADER_VISIBILITY_PIXEL);
+
+    // Static linear-wrap sampler at s0.
+    CD3DX12_STATIC_SAMPLER_DESC staticSampler;
+    staticSampler.Init(0,D3D12_FILTER_MIN_MAG_MIP_LINEAR,D3D12_TEXTURE_ADDRESS_MODE_WRAP,D3D12_TEXTURE_ADDRESS_MODE_WRAP,D3D12_TEXTURE_ADDRESS_MODE_WRAP);
+    CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc;
+    rootSignatureDesc.Init(2,rootParameters,1,&staticSampler,D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
     ComPtr<ID3DBlob> signatureBlob;
     ComPtr<ID3DBlob> errorBlob;
-
     HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc,D3D_ROOT_SIGNATURE_VERSION_1,&signatureBlob,&errorBlob);
     if (FAILED(hr)) return false;
     hr = d3d12->getDevice()->CreateRootSignature(0,signatureBlob->GetBufferPointer(),signatureBlob->GetBufferSize(),IID_PPV_ARGS(&rootSignature));
@@ -169,6 +168,12 @@ bool Assignment::renderFrame()
 
     // Set the root signature.
     commandList->SetGraphicsRootSignature(rootSignature.Get());
+    ID3D12DescriptorHeap* descriptorHeaps[] =
+    {
+        srvHeap.Get()
+    };
+    commandList->SetDescriptorHeaps(1,descriptorHeaps);
+    commandList->SetGraphicsRootDescriptorTable(1,srvHeap->GetGPUDescriptorHandleForHeapStart());
     DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
     hr = swapChain->GetDesc1(&swapChainDesc);
     if (FAILED(hr)) return false;
@@ -234,24 +239,16 @@ bool Assignment::renderFrame()
     {
         commandList
     };
-
-    d3d12->getCommandQueue()->ExecuteCommandLists(
-        1,
-        commandLists
-    );
+    d3d12->getCommandQueue()->ExecuteCommandLists(1,commandLists);
+    
     // Present the completed frame.
     hr = swapChain->Present(1, 0);
     if (FAILED(hr)) return false;
 
     // Signal a unique fence value for this submission.
     const UINT64 fenceValue = d3d12->nextFenceValue++;
-    hr = d3d12->getCommandQueue()->Signal(
-        d3d12->fence.Get(),
-        fenceValue
-    );
-
+    hr = d3d12->getCommandQueue()->Signal(d3d12->fence.Get(),fenceValue);
     if (FAILED(hr)) return false;
-
     d3d12->fenceValues[frameIndex] = fenceValue;
     return true;
 }
@@ -270,7 +267,30 @@ bool Assignment::cleanUp()
     pipelineState.Reset();
     rootSignature.Reset();
     vertexBuffer.Reset();
+    texture.Reset();
+    srvHeap.Reset();
     delete debugDraw;
     debugDraw = nullptr;
+    return true;
+}
+
+bool Assignment::createTexture()
+{
+    // Load the DDS texture.
+    if (!resources->CreateTextureFromDDS(L"Game/Assets/Textures/dog.dds",texture))
+    {
+        return false;
+    }
+
+    // Create a shader-visible SRV heap.
+    D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+    heapDesc.NumDescriptors = 1;
+    heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+    heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+    HRESULT hr = d3d12->getDevice()->CreateDescriptorHeap(&heapDesc,IID_PPV_ARGS(&srvHeap));
+    if (FAILED(hr)) return false;
+
+    // Create the SRV for the entire texture.
+    d3d12->getDevice()->CreateShaderResourceView(texture.Get(),nullptr,srvHeap->GetCPUDescriptorHandleForHeapStart());
     return true;
 }

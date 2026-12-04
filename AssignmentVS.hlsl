@@ -3,7 +3,16 @@ cbuffer Transforms : register(b0)
     float4x4 mvp;
 };
 
-float4 main( float3 pos : MY_POSITION ) : SV_POSITION
+struct VertexOutput
 {
-    return mul(float4(pos, 1.0), mvp);
+    float2 texCoord : TEXCOORD;
+    float4 position : SV_POSITION;
+};
+
+VertexOutput main(float3 position : MY_POSITION,float2 texCoord : TEXCOORD)
+{
+    VertexOutput output;
+    output.position = mul(float4(position, 1.0f), mvp);
+    output.texCoord = texCoord;
+    return output;
 }
