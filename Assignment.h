@@ -19,7 +19,8 @@ public:
 private:
     struct Vertex
     {
-        float x, y, z;
+        Vector3 position;
+        Vector2 uv;
     };
 
     bool createVertexBuffer();
@@ -30,11 +31,15 @@ private:
     ModuleResources* resources = nullptr;
     DebugDrawPass* debugDraw = nullptr;
 
-    Vertex vertices[3] =
+    Vertex vertices[6] =
     {
-        { -1.0f, -1.0f, 0.0f },
-        {  0.0f,  1.0f, 0.0f },
-        {  1.0f, -1.0f, 0.0f }
+        { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
+        { Vector3(-1.0f,  1.0f, 0.0f), Vector2(-0.2f, -0.2f) },
+        { Vector3(1.0f,  1.0f, 0.0f), Vector2(1.2f, -0.2f) },
+
+        { Vector3(-1.0f, -1.0f, 0.0f), Vector2(-0.2f,  1.2f) },
+        { Vector3(1.0f,  1.0f, 0.0f), Vector2(1.2f, -0.2f) },
+        { Vector3(1.0f, -1.0f, 0.0f), Vector2(1.2f,  1.2f) }
     };
 
     ComPtr<ID3D12Resource> vertexBuffer;

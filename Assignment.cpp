@@ -87,6 +87,15 @@ bool Assignment::createPipelineState()
             0,
             D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA,
             0
+        },
+        {
+            "TEXCOORD", 
+            0,
+            DXGI_FORMAT_R32G32_FLOAT,
+            0, 
+            D3D12_APPEND_ALIGNED_ELEMENT,
+            D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 
+            0
         }
     };
 
@@ -211,7 +220,7 @@ bool Assignment::renderFrame()
     // Set triangle topology.
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     // Draw the three vertices.
-    commandList->DrawInstanced(3, 1, 0, 0);
+    commandList->DrawInstanced(6, 1, 0, 0);
     dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f,dd::colors::LightGray);
     dd::axisTriad(ddConvert(Matrix::Identity),0.1f,1.0f);
     debugDraw->record(commandList,static_cast<uint32_t>(width),static_cast<uint32_t>(height),view,proj);
