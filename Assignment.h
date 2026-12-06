@@ -2,6 +2,9 @@
 
 #include "Module.h"
 #include "DebugDrawPass.h"
+#include <vector>
+#include <chrono>
+#include "ImGuiPass.h"
 
 class D3D12Module;
 class ModuleResources;
@@ -50,4 +53,12 @@ private:
     ComPtr<ID3D12PipelineState> pipelineState;
     ComPtr<ID3D12Resource> texture;
     ComPtr<ID3D12DescriptorHeap> srvHeap;
+    
+    ImGuiPass* imguiPass = nullptr;
+    static constexpr size_t FPS_HISTORY_SIZE = 120;
+    std::vector<float> fpsLog;
+    std::vector<float> msLog;
+    size_t fpsLogIndex = 0;
+    std::chrono::steady_clock::time_point lastFrameTime;
+    bool firstFrame = true;
 };

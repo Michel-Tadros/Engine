@@ -71,6 +71,10 @@ public:
     {
         return backBuffers[index].Get();
     }
+    HWND getWindowHandle() const
+    {
+        return hWnd;
+    }
 
 private:
     HWND hWnd = nullptr;

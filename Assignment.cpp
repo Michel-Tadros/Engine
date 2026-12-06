@@ -19,6 +19,7 @@ bool Assignment::init()
     if (!createPipelineState()) return false;
     
     debugDraw = new DebugDrawPass(d3d12->getDevice(),d3d12->getCommandQueue());
+    imguiPass = new ImGuiPass(d3d12->getDevice(), d3d12->getWindowHandle());
     return true;
 }
 
@@ -142,7 +143,65 @@ bool Assignment::renderFrame()
     IDXGISwapChain3* swapChain = d3d12->getSwapChain();
     if (!swapChain) return false;
     const UINT frameIndex = swapChain->GetCurrentBackBufferIndex();
+    const auto currentTime = std::chrono::steady_clock::now();
+    float deltaTime = 0.0f;
+    if (!firstFrame)
+    {
+        deltaTime = std::chrono::duration<float>(currentTime - lastFrameTime).count();
+    }
+    lastFrameTime = currentTime;
+    firstFrame = false;
+    if (deltaTime > 0.0f)
+    {
+        const float fps = 1.0f / deltaTime;
+        const float milliseconds = deltaTime * 1000.0f;
+        if (fpsLog.size() < FPS_HISTORY_SIZE)
+        {
+            fpsLog.push_back(fps);
+            msLog.push_back(milliseconds);
+        }
+        else
+        {
+            fpsLog[fpsLogIndex] = fps;
+            msLog[fpsLogIndex] = milliseconds;
+
+            fpsLogIndex = (fpsLogIndex + 1) % FPS_HISTORY_SIZE;
+        }
+    }
     if (!d3d12->waitForFrame(frameIndex)) return false;
+    imguiPass->startFrame();
+    if (ImGui::Begin("Performance"))
+    {
+        char title[64];
+        if (!fpsLog.empty())
+        {
+            sprintf_s(title,"Framerate: %.1f FPS",fpsLog.back());
+            ImGui::PlotHistogram(
+                "##framerate",
+                fpsLog.data(),
+                static_cast<int>(fpsLog.size()),
+                static_cast<int>(fpsLog.size() == FPS_HISTORY_SIZE ? fpsLogIndex : 0),
+                title,
+                0.0f,
+                100.0f,
+                ImVec2(310, 100));
+        }
+        if (!msLog.empty())
+        {
+            sprintf_s(title,"Milliseconds: %.2f ms",msLog.back());
+
+            ImGui::PlotHistogram(
+                "##milliseconds",
+                msLog.data(),
+                static_cast<int>(msLog.size()),
+                static_cast<int>(msLog.size() == FPS_HISTORY_SIZE ? fpsLogIndex : 0),
+                title,
+                0.0f,
+                40.0f,
+                ImVec2(310, 100));
+        }
+    }
+    ImGui::End();
     ID3D12CommandAllocator* allocator = d3d12->commandAllocators[frameIndex].Get();
     ID3D12GraphicsCommandList* commandList = d3d12->commandList.Get();
     HRESULT hr = allocator->Reset();
@@ -229,6 +288,7 @@ bool Assignment::renderFrame()
     dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f,dd::colors::LightGray);
     dd::axisTriad(ddConvert(Matrix::Identity),0.1f,1.0f);
     debugDraw->record(commandList,static_cast<uint32_t>(width),static_cast<uint32_t>(height),view,proj);
+    imguiPass->record(commandList);
     // RENDER_TARGET -> PRESENT
     auto barrierToPresent = CD3DX12_RESOURCE_BARRIER::Transition(backBuffer,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_PRESENT);
     commandList->ResourceBarrier(1, &barrierToPresent);
