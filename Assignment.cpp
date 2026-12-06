@@ -331,6 +331,8 @@ bool Assignment::cleanUp()
     srvHeap.Reset();
     delete debugDraw;
     debugDraw = nullptr;
+    delete imguiPass;
+    imguiPass = nullptr;
     return true;
 }
 
