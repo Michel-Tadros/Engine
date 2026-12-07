@@ -240,27 +240,26 @@ bool Assignment::renderFrame()
     const FLOAT height = static_cast<FLOAT>(swapChainDesc.Height);
     if (height <= 0.0f) return false;
 
+    const float aspect = width / height;
+    camera.SetAspectRatio(aspect);
+    camera.Update(deltaTime);
+
     // Model matrix.
     Matrix model = Matrix::Identity;
 
-    // View matrix.
-    Matrix view = Matrix::CreateLookAt(
-        Vector3(0.0f, 10.0f, 10.0f),
-        Vector3::Zero,
-        Vector3::Up
-    );
+    // Camera matrices.
+    Matrix view = camera.GetViewMatrix();
+    Matrix proj = camera.GetProjectionMatrix();
 
-    // Projection matrix.
-    const float aspect = width / height;
-    const float fov = XM_PIDIV4;
-
-    Matrix proj = Matrix::CreatePerspectiveFieldOfView(fov,aspect,0.1f,1000.0f);
     // Compose and transpose the MVP matrix.
     Matrix mvp = (model * view * proj).Transpose();
+    
     // Upload the 16 DWORDs to root parameter 0.
     commandList->SetGraphicsRoot32BitConstants(0,static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),&mvp,0);
+    
     // Set the vertex buffer.
     commandList->IASetVertexBuffers(0,1,&vertexBufferView);
+    
     // Get the swap-chain dimensions.
     D3D12_VIEWPORT viewport =
     {

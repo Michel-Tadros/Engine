@@ -11,8 +11,9 @@ Application::Application(int argc, wchar_t** argv, void* hWnd)
     modules.push_back(d3d12Module);
     resourcesModule = new ModuleResources(d3d12Module);
     modules.push_back(resourcesModule);
-    modules.push_back(new Assignment(d3d12Module,resourcesModule));
     modules.push_back(new ModuleInput((HWND)hWnd));
+    modules.push_back(new Assignment(d3d12Module,resourcesModule));
+
 }
 
 Application::~Application()

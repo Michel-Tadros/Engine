@@ -5,6 +5,7 @@
 #include <vector>
 #include <chrono>
 #include "ImGuiPass.h"
+#include "Camera.h"
 
 class D3D12Module;
 class ModuleResources;
@@ -61,4 +62,5 @@ private:
     size_t fpsLogIndex = 0;
     std::chrono::steady_clock::time_point lastFrameTime;
     bool firstFrame = true;
+    Camera camera;
 };
