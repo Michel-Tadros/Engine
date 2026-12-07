@@ -15,11 +15,11 @@ bool Assignment::init()
     if (!d3d12 || !resources) return false;
     if (!createVertexBuffer()) return false;
     if (!createTexture()) return false;
+    if (!createSamplers()) return false;
     if (!createRootSignature()) return false;
     if (!createPipelineState()) return false;
-    
     debugDraw = new DebugDrawPass(d3d12->getDevice(),d3d12->getCommandQueue());
-    imguiPass = new ImGuiPass(d3d12->getDevice(), d3d12->getWindowHandle());
+    imguiPass = new ImGuiPass(d3d12->getDevice(),d3d12->getWindowHandle());
     return true;
 }
 
@@ -39,21 +39,25 @@ bool Assignment::createVertexBuffer()
 
 bool Assignment::createRootSignature()
 {
-    CD3DX12_ROOT_PARAMETER rootParameters[2] = {};
+    CD3DX12_ROOT_PARAMETER rootParameters[3] = {};
+
     CD3DX12_DESCRIPTOR_RANGE srvRange;
     srvRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV,1,0,0);
+    CD3DX12_DESCRIPTOR_RANGE samplerRange;
+    samplerRange.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER,1,0);
 
     // Root parameter 0: MVP matrix.
     rootParameters[0].InitAsConstants(static_cast<UINT>(sizeof(Matrix) / sizeof(UINT32)),0,0,D3D12_SHADER_VISIBILITY_VERTEX);
 
-    // Root parameter 1: texture SRV at t0.
+    // Root parameter 1: Texture SRV at t0.
     rootParameters[1].InitAsDescriptorTable(1,&srvRange,D3D12_SHADER_VISIBILITY_PIXEL);
 
-    // Static linear-wrap sampler at s0.
-    CD3DX12_STATIC_SAMPLER_DESC staticSampler;
-    staticSampler.Init(0,D3D12_FILTER_MIN_MAG_MIP_LINEAR,D3D12_TEXTURE_ADDRESS_MODE_WRAP,D3D12_TEXTURE_ADDRESS_MODE_WRAP,D3D12_TEXTURE_ADDRESS_MODE_WRAP);
+    // Root parameter 2: Dynamic sampler at s0.
+    rootParameters[2].InitAsDescriptorTable(1,&samplerRange,D3D12_SHADER_VISIBILITY_PIXEL);
     CD3DX12_ROOT_SIGNATURE_DESC rootSignatureDesc;
-    rootSignatureDesc.Init(2,rootParameters,1,&staticSampler,D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+
+    // No static samplers: sampler is now dynamic.
+    rootSignatureDesc.Init(3,rootParameters,0,nullptr,D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
     ComPtr<ID3DBlob> signatureBlob;
     ComPtr<ID3DBlob> errorBlob;
     HRESULT hr = D3D12SerializeRootSignature(&rootSignatureDesc,D3D_ROOT_SIGNATURE_VERSION_1,&signatureBlob,&errorBlob);
@@ -138,10 +142,10 @@ bool Assignment::createPipelineState()
     return SUCCEEDED(hr);
 }
 
-bool Assignment::renderFrame()
+void Assignment::render()
 {
     IDXGISwapChain3* swapChain = d3d12->getSwapChain();
-    if (!swapChain) return false;
+    if (!swapChain) return ;
     const UINT frameIndex = swapChain->GetCurrentBackBufferIndex();
     const auto currentTime = std::chrono::steady_clock::now();
     float deltaTime = 0.0f;
@@ -168,14 +172,26 @@ bool Assignment::renderFrame()
             fpsLogIndex = (fpsLogIndex + 1) % FPS_HISTORY_SIZE;
         }
     }
-    if (!d3d12->waitForFrame(frameIndex)) return false;
+    if (!d3d12->waitForFrame(frameIndex)) return;
     imguiPass->startFrame();
+    ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f),ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Settings"))
     {
+        ImGui::SetWindowFontScale(0.8f);
         ImGui::Text("Scene Options");
         ImGui::Checkbox("Show Grid", &showGrid);
         ImGui::Checkbox("Show Axis", &showAxis);
+        ImGui::Separator();
+        ImGui::Text("Texture Sampler");
+        const char* samplerNames[] =
+        {
+           "Linear/Wrap",
+           "Linear/Clamp",
+           "Point/Wrap",
+           "Point/Clamp"
+        };
+        ImGui::Combo("Sampler",&selectedSampler,samplerNames,SAMPLER_COUNT);
         ImGui::Separator();
         ImGui::Text("Performance");
         char title[64];
@@ -195,7 +211,6 @@ bool Assignment::renderFrame()
         if (!msLog.empty())
         {
             sprintf_s(title,"Milliseconds: %.2f ms",msLog.back());
-
             ImGui::PlotHistogram(
                 "##milliseconds",
                 msLog.data(),
@@ -211,9 +226,9 @@ bool Assignment::renderFrame()
     ID3D12CommandAllocator* allocator = d3d12->commandAllocators[frameIndex].Get();
     ID3D12GraphicsCommandList* commandList = d3d12->commandList.Get();
     HRESULT hr = allocator->Reset();
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) return;
     hr = commandList->Reset(allocator,pipelineState.Get());
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) return;
     ID3D12Resource* backBuffer = d3d12->getBackBuffer(frameIndex);
     D3D12_CPU_DESCRIPTOR_HANDLE rtv = d3d12->getRTV(frameIndex);
     // PRESENT -> RENDER_TARGET
@@ -226,26 +241,30 @@ bool Assignment::renderFrame()
     {
         0.2f, 0.2f, 0.2f, 1.0f
     };
-
     commandList->ClearRenderTargetView(rtv,clearColor,0,nullptr);
-
     commandList->ClearDepthStencilView(dsv,D3D12_CLEAR_FLAG_DEPTH,1.0f,0,0,nullptr);
 
     // Set the root signature.
     commandList->SetGraphicsRootSignature(rootSignature.Get());
+    // Bind both the SRV heap and sampler heap.
     ID3D12DescriptorHeap* descriptorHeaps[] =
     {
-        srvHeap.Get()
+        srvHeap.Get(),
+        samplerHeap.Get()
     };
-    commandList->SetDescriptorHeaps(1,descriptorHeaps);
+    commandList->SetDescriptorHeaps(static_cast<UINT>(_countof(descriptorHeaps)),descriptorHeaps);
+    // Root parameter 1: Texture SRV.
     commandList->SetGraphicsRootDescriptorTable(1,srvHeap->GetGPUDescriptorHandleForHeapStart());
+    // Root parameter 2: Selected sampler.
+    D3D12_GPU_DESCRIPTOR_HANDLE samplerHandle = samplerHeap->GetGPUDescriptorHandleForHeapStart();
+    samplerHandle.ptr += static_cast<UINT64>(selectedSampler) * samplerDescriptorSize;
+    commandList->SetGraphicsRootDescriptorTable(2,samplerHandle);
     DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
     hr = swapChain->GetDesc1(&swapChainDesc);
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) return;
     const FLOAT width = static_cast<FLOAT>(swapChainDesc.Width);
     const FLOAT height = static_cast<FLOAT>(swapChainDesc.Height);
-    if (height <= 0.0f) return false;
-
+    if (height <= 0.0f) return;
     const float aspect = width / height;
     camera.SetAspectRatio(aspect);
     camera.Update(deltaTime);
@@ -304,7 +323,7 @@ bool Assignment::renderFrame()
     auto barrierToPresent = CD3DX12_RESOURCE_BARRIER::Transition(backBuffer,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_PRESENT);
     commandList->ResourceBarrier(1, &barrierToPresent);
     hr = commandList->Close();
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) return;
 
     ID3D12CommandList* commandLists[] =
     {
@@ -314,22 +333,14 @@ bool Assignment::renderFrame()
     
     // Present the completed frame.
     hr = swapChain->Present(1, 0);
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) return;
 
     // Signal a unique fence value for this submission.
     const UINT64 fenceValue = d3d12->nextFenceValue++;
     hr = d3d12->getCommandQueue()->Signal(d3d12->fence.Get(),fenceValue);
-    if (FAILED(hr)) return false;
+    if (FAILED(hr)) return;
     d3d12->fenceValues[frameIndex] = fenceValue;
-    return true;
-}
-
-void Assignment::render()
-{
-    if (!renderFrame())
-    {
-        // Handle rendering failure.
-    }
+    return;
 }
 
 bool Assignment::cleanUp()
@@ -340,6 +351,7 @@ bool Assignment::cleanUp()
     vertexBuffer.Reset();
     texture.Reset();
     srvHeap.Reset();
+    samplerHeap.Reset();
     delete debugDraw;
     debugDraw = nullptr;
     delete imguiPass;
@@ -365,5 +377,56 @@ bool Assignment::createTexture()
 
     // Create the SRV for the entire texture.
     d3d12->getDevice()->CreateShaderResourceView(texture.Get(),nullptr,srvHeap->GetCPUDescriptorHandleForHeapStart());
+    return true;
+}
+
+bool Assignment::createSamplers()
+{
+    D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+    heapDesc.NumDescriptors = SAMPLER_COUNT;
+    heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
+    heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+    HRESULT hr = d3d12->getDevice()->CreateDescriptorHeap(&heapDesc,IID_PPV_ARGS(&samplerHeap));
+    if (FAILED(hr)) return false;
+    samplerDescriptorSize =d3d12->getDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
+    D3D12_SAMPLER_DESC samplers[SAMPLER_COUNT] = {};
+
+    //Wrap + Bilinear
+    samplers[0].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    samplers[0].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    samplers[0].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    samplers[0].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+
+    //Clamp + Bilinear
+    samplers[1].Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
+    samplers[1].AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    samplers[1].AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    samplers[1].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+
+    //Wrap + Point
+    samplers[2].Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
+    samplers[2].AddressU = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    samplers[2].AddressV = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+    samplers[2].AddressW = D3D12_TEXTURE_ADDRESS_MODE_WRAP;
+
+    //Clamp + Point
+    samplers[3].Filter = D3D12_FILTER_MIN_MAG_MIP_POINT;
+    samplers[3].AddressU = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    samplers[3].AddressV = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+    samplers[3].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+
+    D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = samplerHeap->GetCPUDescriptorHandleForHeapStart();
+
+    for (int i = 0; i < SAMPLER_COUNT; ++i)
+    {
+        samplers[i].MipLODBias = 0.0f;
+        samplers[i].MaxAnisotropy = 1;
+        samplers[i].ComparisonFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        samplers[i].MinLOD = 0.0f;
+        samplers[i].MaxLOD = D3D12_FLOAT32_MAX;
+
+        d3d12->getDevice()->CreateSampler(&samplers[i],cpuHandle);
+        cpuHandle.ptr += samplerDescriptorSize;
+    }
     return true;
 }

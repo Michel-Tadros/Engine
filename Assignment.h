@@ -16,7 +16,6 @@ public:
     Assignment(D3D12Module* d3d12, ModuleResources* resources);
 
     bool init() override;
-    bool renderFrame();
     void render() override;
     bool cleanUp() override;
     bool createTexture();
@@ -31,6 +30,7 @@ private:
     bool createVertexBuffer();
     bool createRootSignature();
     bool createPipelineState();
+    bool createSamplers();
 
     D3D12Module* d3d12 = nullptr;
     ModuleResources* resources = nullptr;
@@ -65,4 +65,8 @@ private:
     Camera camera;
     bool showGrid = true;
     bool showAxis = true;
+    ComPtr<ID3D12DescriptorHeap> samplerHeap;
+    UINT samplerDescriptorSize = 0;
+    static constexpr int SAMPLER_COUNT = 4;
+    int selectedSampler = 0;
 };
