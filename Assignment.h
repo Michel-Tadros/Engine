@@ -63,4 +63,6 @@ private:
     std::chrono::steady_clock::time_point lastFrameTime;
     bool firstFrame = true;
     Camera camera;
+    bool showGrid = true;
+    bool showAxis = true;
 };

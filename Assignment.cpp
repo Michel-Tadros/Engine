@@ -170,8 +170,14 @@ bool Assignment::renderFrame()
     }
     if (!d3d12->waitForFrame(frameIndex)) return false;
     imguiPass->startFrame();
-    if (ImGui::Begin("Performance"))
+    ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Settings"))
     {
+        ImGui::Text("Scene Options");
+        ImGui::Checkbox("Show Grid", &showGrid);
+        ImGui::Checkbox("Show Axis", &showAxis);
+        ImGui::Separator();
+        ImGui::Text("Performance");
         char title[64];
         if (!fpsLog.empty())
         {
@@ -284,8 +290,14 @@ bool Assignment::renderFrame()
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     // Draw the three vertices.
     commandList->DrawInstanced(6, 1, 0, 0);
-    dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f,dd::colors::LightGray);
-    dd::axisTriad(ddConvert(Matrix::Identity),0.1f,1.0f);
+    if (showGrid)
+    {
+        dd::xzSquareGrid(-10.0f, 10.0f, 0.0f, 1.0f,dd::colors::LightGray);
+    }
+    if (showAxis)
+    {
+        dd::axisTriad(ddConvert(Matrix::Identity),0.1f, 1.0f);
+    }
     debugDraw->record(commandList,static_cast<uint32_t>(width),static_cast<uint32_t>(height),view,proj);
     imguiPass->record(commandList);
     // RENDER_TARGET -> PRESENT
