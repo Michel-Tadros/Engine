@@ -18,6 +18,7 @@ public:
     void SetUp(const Vector3& up);
 
     void LookAt(const Vector3& target);
+    void Focus(const Vector3& target, float boundingRadius);
 
     // Movement
     void Update(float deltaTime);

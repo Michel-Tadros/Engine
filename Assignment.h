@@ -69,4 +69,5 @@ private:
     UINT samplerDescriptorSize = 0;
     static constexpr int SAMPLER_COUNT = 4;
     int selectedSampler = 0;
+    bool focusKeyWasDown = false;
 };

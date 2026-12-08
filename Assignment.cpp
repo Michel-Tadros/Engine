@@ -4,6 +4,7 @@
 #include "D3D12Module.h"
 #include "ModuleResources.h"
 #include "ReadData.h"
+#include "Keyboard.h"
 
 #include <exception>
 
@@ -268,6 +269,13 @@ void Assignment::render()
     const float aspect = width / height;
     camera.SetAspectRatio(aspect);
     camera.Update(deltaTime);
+    const auto keyboard = Keyboard::Get().GetState();
+    const bool focusKeyDown = keyboard.IsKeyDown(Keyboard::F);
+    if (focusKeyDown && !focusKeyWasDown)
+    {
+        camera.Focus(Vector3::Zero, 1.4142f);
+    }
+    focusKeyWasDown = focusKeyDown;
 
     // Model matrix.
     Matrix model = Matrix::Identity;

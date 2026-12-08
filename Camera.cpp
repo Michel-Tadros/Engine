@@ -85,6 +85,18 @@ Matrix Camera::GetViewMatrix() const
     return Matrix::CreateLookAt(position,position + front,up);
 }
 
+void Camera::Focus(const Vector3& target, float boundingRadius)
+{
+    if (boundingRadius <= 0.0f) return;
+    const float verticalFOV = 2.0f * std::atan(std::tan(horizontalFOV * 0.5f) / aspectRatio);
+    const float distance = (boundingRadius / std::sin(verticalFOV * 0.5f)) * 1.2f;
+    
+    // Preserve the current viewing direction.
+    front.Normalize();
+    position = target - front * distance;
+    LookAt(target);
+}
+
 void Camera::Update(float deltaTime)
 {
     if (deltaTime <= 0.0f) return;
