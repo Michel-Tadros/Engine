@@ -31,6 +31,8 @@ public:
     D3D12_CPU_DESCRIPTOR_HANDLE getRTV(UINT index) const;
     D3D12_CPU_DESCRIPTOR_HANDLE getDSV() const;
     bool createDepthStencilBuffer();
+    void getWindowSize(UINT& width, UINT& height);
+    bool resize();
 
     ID3D12Device5* getDevice() const noexcept
     {
@@ -79,6 +81,7 @@ public:
 private:
     HWND hWnd = nullptr;
     bool createSwapChainAndRTVs();
+    bool createRenderTargets();
     
     ComPtr<ID3D12Debug>       debugInterface;
     ComPtr<IDXGIFactory6>     factory;
@@ -93,4 +96,6 @@ private:
     UINT currentBackBufferIndex = 0;
     ComPtr<ID3D12Resource> depthStencilBuffer;
     ComPtr<ID3D12DescriptorHeap> dsvHeap;
+    UINT windowWidth = 0;
+    UINT windowHeight = 0;
 };

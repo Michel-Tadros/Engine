@@ -147,6 +147,7 @@ void Assignment::render()
 {
     IDXGISwapChain3* swapChain = d3d12->getSwapChain();
     if (!swapChain) return ;
+    if (!d3d12->resize()) return;
     const UINT frameIndex = swapChain->GetCurrentBackBufferIndex();
     const auto currentTime = std::chrono::steady_clock::now();
     float deltaTime = 0.0f;
@@ -159,27 +160,22 @@ void Assignment::render()
     if (deltaTime > 0.0f)
     {
         const float fps = 1.0f / deltaTime;
-        const float milliseconds = deltaTime * 1000.0f;
         if (fpsLog.size() < FPS_HISTORY_SIZE)
         {
             fpsLog.push_back(fps);
-            msLog.push_back(milliseconds);
         }
         else
         {
             fpsLog[fpsLogIndex] = fps;
-            msLog[fpsLogIndex] = milliseconds;
-
             fpsLogIndex = (fpsLogIndex + 1) % FPS_HISTORY_SIZE;
         }
     }
     if (!d3d12->waitForFrame(frameIndex)) return;
     imguiPass->startFrame();
     ImGui::SetNextWindowPos(ImVec2(10.0f, 10.0f),ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(300, 200), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(330, 320), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Settings"))
     {
-        ImGui::SetWindowFontScale(0.8f);
         ImGui::Text("Scene Options");
         ImGui::Checkbox("Show Grid", &showGrid);
         ImGui::Checkbox("Show Axis", &showAxis);
@@ -207,19 +203,6 @@ void Assignment::render()
                 title,
                 0.0f,
                 100.0f,
-                ImVec2(310, 100));
-        }
-        if (!msLog.empty())
-        {
-            sprintf_s(title,"Milliseconds: %.2f ms",msLog.back());
-            ImGui::PlotHistogram(
-                "##milliseconds",
-                msLog.data(),
-                static_cast<int>(msLog.size()),
-                static_cast<int>(msLog.size() == FPS_HISTORY_SIZE ? fpsLogIndex : 0),
-                title,
-                0.0f,
-                40.0f,
                 ImVec2(310, 100));
         }
     }
@@ -260,11 +243,16 @@ void Assignment::render()
     D3D12_GPU_DESCRIPTOR_HANDLE samplerHandle = samplerHeap->GetGPUDescriptorHandleForHeapStart();
     samplerHandle.ptr += static_cast<UINT64>(selectedSampler) * samplerDescriptorSize;
     commandList->SetGraphicsRootDescriptorTable(2,samplerHandle);
-    DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
-    hr = swapChain->GetDesc1(&swapChainDesc);
-    if (FAILED(hr)) return;
-    const FLOAT width = static_cast<FLOAT>(swapChainDesc.Width);
-    const FLOAT height = static_cast<FLOAT>(swapChainDesc.Height);
+    UINT windowWidth = 0;
+    UINT windowHeight = 0;
+
+    d3d12->getWindowSize(windowWidth, windowHeight);
+
+    if (windowWidth == 0 || windowHeight == 0)
+        return;
+
+    const FLOAT width = static_cast<FLOAT>(windowWidth);
+    const FLOAT height = static_cast<FLOAT>(windowHeight);
     if (height <= 0.0f) return;
     const float aspect = width / height;
     camera.SetAspectRatio(aspect);
