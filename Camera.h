@@ -50,11 +50,14 @@ private:
     float nearPlane = 0.1f;
     float farPlane = 1000.0f;
     Matrix projectionMatrix = Matrix::Identity;
-    bool firstFreeLookUpdate = false;
     bool isFreeLooking = false;
     int dragPosX = 0;
     int dragPosY = 0;
     float mouseSensitivity = 0.005f;
     float yaw = 0.0f;
     float pitch = 0.0f;
+    Vector3 orbitTarget = Vector3::Zero;
+    bool isOrbiting = false;
+    float orbitYaw = 0.0f;
+    float orbitPitch = 0.0f;
 };

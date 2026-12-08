@@ -88,6 +88,7 @@ Matrix Camera::GetViewMatrix() const
 void Camera::Focus(const Vector3& target, float boundingRadius)
 {
     if (boundingRadius <= 0.0f) return;
+    orbitTarget = target;
     const float verticalFOV = 2.0f * std::atan(std::tan(horizontalFOV * 0.5f) / aspectRatio);
     const float distance = (boundingRadius / std::sin(verticalFOV * 0.5f)) * 1.2f;
     
@@ -103,30 +104,41 @@ void Camera::Update(float deltaTime)
     auto& mouse = Mouse::Get();
     const auto keyboardState = keyboard.GetState();
     const auto mouseState = mouse.GetState();
+    const bool altPressed = keyboardState.LeftAlt || keyboardState.RightAlt;
+    const bool orbitInput = altPressed && mouseState.leftButton;
 
     // ---------------------------------
-    // Right-click: Free look
+    // Alt + Left-click: Orbit
     // ---------------------------------
-    if (mouseState.rightButton)
+
+    if (orbitInput)
     {
-        if (!isFreeLooking)
+        isFreeLooking = false;
+        if (!isOrbiting)
         {
-            yaw = std::atan2(front.x, front.z);
-            pitch = std::asin( std::clamp(front.y, -1.0f, 1.0f));
+            Vector3 offset = position - orbitTarget;
+            const float radius = offset.Length();
+            if (radius > 0.001f)
+            {
+                orbitYaw = std::atan2(offset.x, offset.z);
+                orbitPitch = std::asin( std::clamp(offset.y / radius, -1.0f, 1.0f));
+            }
             dragPosX = mouseState.x;
             dragPosY = mouseState.y;
-            isFreeLooking = true;
+            isOrbiting = true;
         }
         else
         {
             const float deltaX = static_cast<float>(dragPosX - mouseState.x);
             const float deltaY = static_cast<float>(dragPosY - mouseState.y);
-            yaw += deltaX * mouseSensitivity;
-            pitch += deltaY * mouseSensitivity;
-            pitch = std::clamp(pitch,-XM_PIDIV2 + 0.01f,XM_PIDIV2 - 0.01f);
-            front.x = std::cos(pitch) * std::sin(yaw);
-            front.y = std::sin(pitch);
-            front.z = std::cos(pitch) * std::cos(yaw);
+            orbitYaw += deltaX * mouseSensitivity;
+            orbitPitch += deltaY * mouseSensitivity;
+            orbitPitch = std::clamp(orbitPitch,-XM_PIDIV2 + 0.01f,XM_PIDIV2 - 0.01f);
+            const float radius = (position - orbitTarget).Length();
+            position.x = orbitTarget.x + radius * std::cos(orbitPitch) * std::sin(orbitYaw);
+            position.y = orbitTarget.y + radius * std::sin(orbitPitch);
+            position.z = orbitTarget.z + radius * std::cos(orbitPitch) * std::cos(orbitYaw);
+            front = orbitTarget - position;
             front.Normalize();
             UpdateBasis();
         }
@@ -135,34 +147,72 @@ void Camera::Update(float deltaTime)
     }
     else
     {
-        isFreeLooking = false;
-        dragPosX = mouseState.x;
-        dragPosY = mouseState.y;
+        isOrbiting = false;
+
+        // ---------------------------------
+        // Right-click: Free look
+        // ---------------------------------
+
+        if (mouseState.rightButton)
+        {
+            if (!isFreeLooking)
+            {
+                yaw = std::atan2(front.x, front.z);
+                pitch = std::asin( std::clamp(front.y, -1.0f, 1.0f));
+                dragPosX = mouseState.x;
+                dragPosY = mouseState.y;
+                isFreeLooking = true;
+            }
+            else
+            {
+                const float deltaX = static_cast<float>(dragPosX - mouseState.x);
+                const float deltaY = static_cast<float>(dragPosY - mouseState.y);
+                yaw += deltaX * mouseSensitivity;
+                pitch += deltaY * mouseSensitivity;
+                pitch = std::clamp(pitch,-XM_PIDIV2 + 0.01f,XM_PIDIV2 - 0.01f);
+                front.x = std::cos(pitch) * std::sin(yaw);
+                front.y = std::sin(pitch);
+                front.z = std::cos(pitch) * std::cos(yaw);
+                front.Normalize();
+                UpdateBasis();
+            }
+            dragPosX = mouseState.x;
+            dragPosY = mouseState.y;
+        }
+        else
+        {
+            isFreeLooking = false;
+            dragPosX = mouseState.x;
+            dragPosY = mouseState.y;
+        }
     }
 
     // ---------------------------------
     // Keyboard movement
     // ---------------------------------
-    
-    Vector3 movement = Vector3::Zero;
-    if (keyboardState.W) movement += front;
-    if (keyboardState.S) movement -= front;
-    if (keyboardState.D) movement += right;
-    if (keyboardState.A) movement -= right;
-    if (keyboardState.E) movement -= Vector3::Up;
-    if (keyboardState.Q) movement += Vector3::Up;
-    if (movement.LengthSquared() > 0.0f)
+
+    if (!isOrbiting)
     {
-        movement.Normalize();
-        float speed = movementSpeed;
-        if (keyboardState.LeftShift) speed *= fastMovementMultiplier;
-        position += movement * speed * deltaTime;
+        Vector3 movement = Vector3::Zero;
+        if (keyboardState.W) movement += front;
+        if (keyboardState.S) movement -= front;
+        if (keyboardState.D) movement += right;
+        if (keyboardState.A) movement -= right;
+        if (keyboardState.E) movement -= Vector3::Up;
+        if (keyboardState.Q) movement += Vector3::Up;
+        if (movement.LengthSquared() > 0.0f)
+        {
+            movement.Normalize();
+            float speed = movementSpeed;
+            if (keyboardState.LeftShift) speed *= fastMovementMultiplier;
+            position += movement * speed * deltaTime;
+        }
     }
 
     // ---------------------------------
     // Mouse wheel: Zoom
     // ---------------------------------
-    
+
     const int currentScrollWheelValue = mouseState.scrollWheelValue;
     const int scrollDelta = currentScrollWheelValue - previousScrollWheelValue;
     if (scrollDelta != 0)
