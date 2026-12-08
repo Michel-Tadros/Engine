@@ -37,7 +37,6 @@ private:
     void UpdateBasis();
     void UpdateProjectionMatrix();
 
-    bool firstMouseUpdate = true;
     float movementSpeed = 5.0f;
     float fastMovementMultiplier = 3.0f;
     int previousScrollWheelValue = 0;
@@ -51,4 +50,11 @@ private:
     float nearPlane = 0.1f;
     float farPlane = 1000.0f;
     Matrix projectionMatrix = Matrix::Identity;
+    bool firstFreeLookUpdate = false;
+    bool isFreeLooking = false;
+    int dragPosX = 0;
+    int dragPosY = 0;
+    float mouseSensitivity = 0.005f;
+    float yaw = 0.0f;
+    float pitch = 0.0f;
 };

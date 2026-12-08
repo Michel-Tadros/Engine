@@ -62,8 +62,8 @@ void Camera::LookAt(const Vector3& target)
 void Camera::UpdateBasis()
 {
     front.Normalize();
-    up.Normalize();
-    right = front.Cross(up);
+    const Vector3 worldUp = Vector3::Up;
+    right = front.Cross(worldUp);
     right.Normalize();
     up = right.Cross(front);
     up.Normalize();
@@ -99,36 +99,75 @@ void Camera::Focus(const Vector3& target, float boundingRadius)
 
 void Camera::Update(float deltaTime)
 {
-    if (deltaTime <= 0.0f) return;
-    const auto keyboard = Keyboard::Get().GetState();
-    const auto mouse = Mouse::Get().GetState();
+    auto& keyboard = Keyboard::Get();
+    auto& mouse = Mouse::Get();
+    const auto keyboardState = keyboard.GetState();
+    const auto mouseState = mouse.GetState();
 
-    // Mouse wheel zoom.
-    const int scrollDelta = mouse.scrollWheelValue - previousScrollWheelValue;
-    previousScrollWheelValue = mouse.scrollWheelValue;
-
-    if (scrollDelta != 0)
+    // ---------------------------------
+    // Right-click: Free look
+    // ---------------------------------
+    if (mouseState.rightButton)
     {
-        const float wheelSteps = static_cast<float>(scrollDelta) / WHEEL_DELTA;
-        position += front * wheelSteps * zoomSpeed;
+        if (!isFreeLooking)
+        {
+            yaw = std::atan2(front.x, front.z);
+            pitch = std::asin( std::clamp(front.y, -1.0f, 1.0f));
+            dragPosX = mouseState.x;
+            dragPosY = mouseState.y;
+            isFreeLooking = true;
+        }
+        else
+        {
+            const float deltaX = static_cast<float>(dragPosX - mouseState.x);
+            const float deltaY = static_cast<float>(dragPosY - mouseState.y);
+            yaw += deltaX * mouseSensitivity;
+            pitch += deltaY * mouseSensitivity;
+            pitch = std::clamp(pitch,-XM_PIDIV2 + 0.01f,XM_PIDIV2 - 0.01f);
+            front.x = std::cos(pitch) * std::sin(yaw);
+            front.y = std::sin(pitch);
+            front.z = std::cos(pitch) * std::cos(yaw);
+            front.Normalize();
+            UpdateBasis();
+        }
+        dragPosX = mouseState.x;
+        dragPosY = mouseState.y;
+    }
+    else
+    {
+        isFreeLooking = false;
+        dragPosX = mouseState.x;
+        dragPosY = mouseState.y;
     }
 
-    // Keyboard movement.
+    // ---------------------------------
+    // Keyboard movement
+    // ---------------------------------
+    
     Vector3 movement = Vector3::Zero;
-    if (keyboard.IsKeyDown(Keyboard::W)) movement += front;
-    if (keyboard.IsKeyDown(Keyboard::S)) movement -= front;
-    if (keyboard.IsKeyDown(Keyboard::D)) movement += right;
-    if (keyboard.IsKeyDown(Keyboard::A)) movement -= right;
-    if (keyboard.IsKeyDown(Keyboard::E)) movement += Vector3::Up;
-    if (keyboard.IsKeyDown(Keyboard::Q)) movement -= Vector3::Up;
+    if (keyboardState.W) movement += front;
+    if (keyboardState.S) movement -= front;
+    if (keyboardState.D) movement += right;
+    if (keyboardState.A) movement -= right;
+    if (keyboardState.E) movement -= Vector3::Up;
+    if (keyboardState.Q) movement += Vector3::Up;
     if (movement.LengthSquared() > 0.0f)
     {
         movement.Normalize();
         float speed = movementSpeed;
-        if (keyboard.IsKeyDown(Keyboard::LeftShift) || keyboard.IsKeyDown(Keyboard::RightShift))
-        {
-            speed *= fastMovementMultiplier;
-        }
+        if (keyboardState.LeftShift) speed *= fastMovementMultiplier;
         position += movement * speed * deltaTime;
     }
+
+    // ---------------------------------
+    // Mouse wheel: Zoom
+    // ---------------------------------
+    
+    const int currentScrollWheelValue = mouseState.scrollWheelValue;
+    const int scrollDelta = currentScrollWheelValue - previousScrollWheelValue;
+    if (scrollDelta != 0)
+    {
+        position += front *(static_cast<float>(scrollDelta) / WHEEL_DELTA) *zoomSpeed;
+    }
+    previousScrollWheelValue = currentScrollWheelValue;
 }
