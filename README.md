@@ -10,6 +10,7 @@ Welcome to Nemo Engine! For now, the engine is only capable to load a texture fi
 - Focus on object with **F**.
 - Free look camera with **right-click**.
 - Orbit on object with **alt+left-click**.
+- Increase camera speed by pressing **Shift**.
 - Show/Hide grid by checking/unchecking the **Show Grid** checkbox.
 - Show/Hide axis by checking/unchecking the **Show Axis** checkbox.
 - Select textures sampler from the **Sampler** dropdown. There are 4 options available:
